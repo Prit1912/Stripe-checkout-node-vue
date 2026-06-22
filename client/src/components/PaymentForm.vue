@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="payment-form">
     <h2>Checkout</h2>
     <ul>
       <li v-for="item in items" :key="item.id">
@@ -7,31 +7,32 @@
         {{ item.quantity }}
       </li>
     </ul>
-    <button @click="checkout">Checkout</button>
+    <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
+    <button :disabled="loading" @click="checkout">
+      {{ loading ? "Redirecting…" : "Checkout" }}
+    </button>
   </div>
 </template>
 
 <script>
-import { loadStripe } from "@stripe/stripe-js";
-// import axios from "axios";
-
 export default {
+  name: "PaymentForm",
   data() {
     return {
-      stripe: null,
+      loading: false,
+      errorMessage: "",
       items: [
-        { id: 1, name: "Product 1", price: 5000, quantity: 1 }, // Example product (price in cents)
-        { id: 2, name: "Product 2", price: 2000, quantity: 2 }, // Example product (price in cents)
+        { id: 1, name: "Product 1", price: 5000, quantity: 1 }, // Price in paise (INR smallest unit)
+        { id: 2, name: "Product 2", price: 2000, quantity: 2 },
       ],
     };
   },
-  async mounted() {
-    this.stripe = await loadStripe(process.env.VUE_APP_STRIPE_API_KEY); // Replace with your Stripe publishable key
-  },
   methods: {
     async checkout() {
+      this.loading = true;
+      this.errorMessage = "";
+
       try {
-        // Call backend API to create a checkout session
         const response = await fetch(
           `${process.env.VUE_APP_BACKEND_BASE_URL}/create-checkout-session`,
           {
@@ -47,20 +48,27 @@ export default {
 
         const data = await response.json();
 
-        // Redirect to Stripe Checkout
-        const result = await this.stripe.redirectToCheckout({
-          sessionId: data.id,
-        });
-        if (result.error) {
-          console.error("Error redirecting to checkout", result.error.message);
+        if (!response.ok) {
+          throw new Error(data.error || "Failed to create checkout session");
         }
+
+        // Prefer session.url (redirectToCheckout is deprecated in newer @stripe/stripe-js)
+        if (data.url) {
+          window.location.href = data.url;
+          return;
+        }
+
+        throw new Error("No checkout URL returned from server");
       } catch (err) {
         console.error("Checkout failed", err);
+        this.errorMessage = err.message || "Checkout failed";
+        this.loading = false;
       }
     },
   },
 };
 </script>
+
 <style>
 .payment-form {
   max-width: 400px;
