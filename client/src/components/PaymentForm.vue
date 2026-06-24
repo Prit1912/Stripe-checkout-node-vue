@@ -12,21 +12,16 @@
 </template>
 
 <script>
-import { loadStripe } from "@stripe/stripe-js";
 // import axios from "axios";
 
 export default {
   data() {
     return {
-      stripe: null,
       items: [
         { id: 1, name: "Product 1", price: 5000, quantity: 1 }, // Example product (price in cents)
         { id: 2, name: "Product 2", price: 2000, quantity: 2 }, // Example product (price in cents)
       ],
     };
-  },
-  async mounted() {
-    this.stripe = await loadStripe(process.env.VUE_APP_STRIPE_API_KEY); // Replace with your Stripe publishable key
   },
   methods: {
     async checkout() {
@@ -47,12 +42,15 @@ export default {
 
         const data = await response.json();
 
-        // Redirect to Stripe Checkout
-        const result = await this.stripe.redirectToCheckout({
-          sessionId: data.id,
-        });
-        if (result.error) {
-          console.error("Error redirecting to checkout", result.error.message);
+        if (!response.ok) {
+          throw new Error(data.error || "Failed to create checkout session");
+        }
+
+        // Stripe.js v9+ removed redirectToCheckout; redirect directly to the session URL
+        if (data.url) {
+          window.location.assign(data.url);
+        } else {
+          console.error("Checkout session did not return a URL");
         }
       } catch (err) {
         console.error("Checkout failed", err);
