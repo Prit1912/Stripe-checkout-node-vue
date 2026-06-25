@@ -28,7 +28,8 @@ app.post("/create-checkout-session", async (req, res) => {
 
     // test card number - 4000 0035 6000 0008
 
-    res.json({ id: session.id });
+    // Return session URL for client-side redirect (redirectToCheckout removed in stripe-js v9+)
+    res.json({ id: session.id, url: session.url });
   } catch (err) {
     res.status(500).send({ error: err.message });
   }
